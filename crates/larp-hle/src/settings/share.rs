@@ -806,43 +806,33 @@ mod tests {
 
     #[test]
     fn custom_and_classic_backups_restore_their_controls_on_disk() {
-        let store = mouse::isolate_store_for_test("backup-round-trip");
-        let path = store.seed_ini(
-            "profile = custom\nmelee = Mouse3, B, Mouse3\nconfirm = F8\npause = F7\nmap = none\nextra_key = keep\n",
-        );
-        let state = State {
-            path: path.with_file_name("settings.ini"),
-            file: super::super::file::File::parse(""),
-            opts: Vec::new(),
-            menu: Default::default(),
-            manager: None,
-            live: false,
-            applied: false,
-        };
-        let backup = || plan(&parse(&render(&snapshot(&state))).unwrap()).controls;
-        let custom = backup();
-        assert_eq!(custom.profile, Some(Profile::Custom));
+        let ini = b"profile = custom\nmelee = Mouse3, B, Mouse3\nconfirm = F8\npause = F7\nmap = none\nextra_key = keep\n";
+        super::super::look::tests::with_controls(ini, |state, path| {
+            let backup = || plan(&parse(&render(&snapshot(state))).unwrap()).controls;
+            let custom = backup();
+            assert_eq!(custom.profile, Some(Profile::Custom));
 
-        mouse::set_profile(Profile::Classic).unwrap();
-        let classic = backup();
-        assert_eq!(classic.profile, Some(Profile::Classic));
-        assert!(classic.binds.is_empty());
+            mouse::set_profile(Profile::Classic).unwrap();
+            let classic = backup();
+            assert_eq!(classic.profile, Some(Profile::Classic));
+            assert!(classic.binds.is_empty());
 
-        mouse::import_controls(&custom).unwrap();
-        assert_eq!(mouse::profile(), Profile::Custom);
-        let saved = std::fs::read_to_string(&path).unwrap();
-        for expected in ["melee = Mouse3, B", "confirm = F8", "pause = F7", "map = none", "extra_key = keep"] {
-            assert!(saved.lines().any(|line| line == expected), "{expected}");
-        }
-        assert!(!saved.lines().any(|line| line.starts_with("cancel =")));
+            mouse::import_controls(&custom).unwrap();
+            assert_eq!(mouse::profile(), Profile::Custom);
+            let saved = std::fs::read_to_string(path).unwrap();
+            for expected in ["melee = Mouse3, B", "confirm = F8", "pause = F7", "map = none", "extra_key = keep"] {
+                assert!(saved.lines().any(|line| line == expected), "{expected}");
+            }
+            assert!(!saved.lines().any(|line| line.starts_with("cancel =")));
 
-        mouse::import_controls(&classic).unwrap();
-        assert_eq!(mouse::profile(), Profile::Classic);
-        let saved = std::fs::read_to_string(&path).unwrap();
-        for expected in ["confirm = ENTER", "cancel = BACKSPACE", "pause = P", "map = none", "extra_key = keep"] {
-            assert!(saved.lines().any(|line| line == expected), "{expected}");
-        }
-        assert!(!saved.lines().any(|line| line.starts_with("melee =")));
+            mouse::import_controls(&classic).unwrap();
+            assert_eq!(mouse::profile(), Profile::Classic);
+            let saved = std::fs::read_to_string(path).unwrap();
+            for expected in ["confirm = ENTER", "cancel = BACKSPACE", "pause = P", "map = none", "extra_key = keep"] {
+                assert!(saved.lines().any(|line| line == expected), "{expected}");
+            }
+            assert!(!saved.lines().any(|line| line.starts_with("melee =")));
+        });
     }
 
     #[test]
